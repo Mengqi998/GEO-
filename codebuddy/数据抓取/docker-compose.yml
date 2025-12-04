@@ -1,0 +1,33 @@
+version: '3.8'
+
+services:
+  comate-feedback:
+    build: .
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./.env:/app/.env
+    environment:
+      - FLASK_ENV=production
+    restart: unless-stopped
+    
+  # 可选：使用PostgreSQL替代SQLite
+  # postgres:
+  #   image: postgres:13
+  #   environment:
+  #     POSTGRES_DB: comate_feedback
+  #     POSTGRES_USER: comate
+  #     POSTGRES_PASSWORD: your_password
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   restart: unless-stopped
+
+  # 可选：Redis缓存
+  # redis:
+  #   image: redis:6-alpine
+  #   restart: unless-stopped
+
+# volumes:
+#   postgres_data:

@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Comate 负向反馈管理系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: #f5f5f5;
+            color: #333;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .header h1 {
+            font-size: 1.8rem;
+            font-weight: 600;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-card h3 {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-card .value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .stat-card.urgent {
+            border-left-color: #e74c3c;
+        }
+
+        .stat-card.pending {
+            border-left-color: #f39c12;
+        }
+
+        .stat-card.sentiment {
+            border-left-color: #27ae60;
+        }
+
+        .main-content {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 2rem;
+            margin-bottom: 2rem;
+        }
+
+        .chart-container {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+        }
+
+        .chart-container h2 {
+            margin-bottom: 1rem;
+            color: #333;
+            font-size: 1.2rem;
+        }
+
+        .feedback-list {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+            overflow: hidden;
+        }
+
+        .feedback-list h2 {
+            padding: 1.5rem;
+            margin: 0;
+            background: #f8f9fa;
+            border-bottom: 1px solid #e9ecef;
+            font-size: 1.2rem;
+            color: #333;
+        }
+
+        .feedback-item {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid #e9ecef;
+            transition: background-color 0.2s;
+        }
+
+        .feedback-item:hover {
+            background-color: #f8f9fa;
+        }
+
+        .feedback-item:last-child {
+            border-bottom: none;
+        }
+
+        .feedback-title {
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: #333;
+        }
+
+        .feedback-meta {
+            display: flex;
+            gap: 1rem;
+            font-size: 0.85rem;
+            color: #666;
+        }
+
+        .badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 500;
+            text-transform: uppercase;
+        }
+
+        .badge.urgent {
+            background: #fee;
+            color: #c53030;
+        }
+
+        .badge.high {
+            background: #fef5e7;
+            color: #d69e2e;
+        }
+
+        .badge.medium {
+            background: #e6fffa;
+            color: #319795;
+        }
+
+        .badge.low {
+            background: #f0fff4;
+            color: #38a169;
+        }
+
+        .controls {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            align-items: center;
+        }
+
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .control-group label {
+            font-size: 0.9rem;
+            color: #666;
+            font-weight: 500;
+        }
+
+        select, input {
+            padding: 0.5rem;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.9rem;
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: background-color 0.2s;
+        }
+
+        .btn:hover {
+            background: #5a6fd8;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 2rem;
+            color: #666;
+        }
+
+        .error {
+            background: #fee;
+            color: #c53030;
+            padding: 1rem;
+            border-radius: 6px;
+            margin-bottom: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            .main-content {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Comate 负向反馈管理系统</h1>
+    </div>
+
+    <div class="container">
+        <!-- 统计卡片 -->
+        <div class="dashboard-grid">
+            <div class="stat-card">
+                <h3>总反馈数</h3>
+                <div class="value" id="totalFeedback">-</div>
+            </div>
+            <div class="stat-card pending">
+                <h3>待处理</h3>
+                <div class="value" id="pendingCount">-</div>
+            </div>
+            <div class="stat-card urgent">
+                <h3>紧急问题</h3>
+                <div class="value" id="urgentCount">-</div>
+            </div>
+            <div class="stat-card sentiment">
+                <h3>平均情感分数</h3>
+                <div class="value" id="avgSentiment">-</div>
+            </div>
+        </div>
+
+        <!-- 控制面板 -->
+        <div class="controls">
+            <div class="control-group">
+                <label>状态筛选</label>
+                <select id="statusFilter">
+                    <option value="">全部状态</option>
+                    <option value="pending">待处理</option>
+                    <option value="in_progress">处理中</option>
+                    <option value="resolved">已解决</option>
+                    <option value="closed">已关闭</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>问题分类</label>
+                <select id="categoryFilter">
+                    <option value="">全部分类</option>
+                    <option value="功能缺陷">功能缺陷</option>
+                    <option value="性能问题">性能问题</option>
+                    <option value="用户体验">用户体验</option>
+                    <option value="功能请求">功能请求</option>
+                    <option value="文档问题">文档问题</option>
+                    <option value="安装部署">安装部署</option>
+                    <option value="兼容性问题">兼容性问题</option>
+                </select>
+            </div>
+            <div class="control-group">
+                <label>严重程度</label>
+                <select id="severityFilter">
+                    <option value="">全部程度</option>
+                    <option value="紧急">紧急</option>
+                    <option value="高">高</option>
+                    <option value="中">中</option>
+                    <option value="低">低</option>
+                </select>
+            </div>
+            <button class="btn" onclick="loadFeedback()">刷新数据</button>
+        </div>
+
+        <!-- 主要内容区域 -->
+        <div class="main-content">
+            <!-- 图表区域 -->
+            <div class="chart-container">
+                <h2>问题分类统计</h2>
+                <canvas id="categoryChart" width="400" height="200"></canvas>
+            </div>
+
+            <!-- 最近反馈列表 -->
+            <div class="feedback-list">
+                <h2>最近反馈</h2>
+                <div id="recentFeedback">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 趋势图表 -->
+        <div class="chart-container">
+            <h2>反馈趋势</h2>
+            <canvas id="trendChart" width="400" height="200"></canvas>
+        </div>
+    </div>
+
+    <script>
+        let categoryChart, trendChart;
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function() {
+            loadDashboardData();
+            loadStatistics();
+            loadFeedback();
+        });
+
+        // 加载仪表板数据
+        async function loadDashboardData() {
+            try {
+                const response = await axios.get('/api/dashboard');
+                const data = response.data.data;
+
+                // 更新统计卡片
+                document.getElementById('totalFeedback').textContent = data.summary.total_feedback;
+                document.getElementById('pendingCount').textContent = data.summary.pending_count;
+                document.getElementById('urgentCount').textContent = data.summary.urgent_count;
+                document.getElementById('avgSentiment').textContent = data.summary.avg_sentiment;
+
+                // 更新最近反馈列表
+                updateRecentFeedback(data.recent_feedback);
+
+            } catch (error) {
+                console.error('加载仪表板数据失败:', error);
+                showError('加载仪表板数据失败');
+            }
+        }
+
+        // 加载统计数据
+        async function loadStatistics() {
+            try {
+                const response = await axios.get('/api/statistics?days=30');
+                const data = response.data.data;
+
+                // 更新分类图表
+                updateCategoryChart(data.category_stats);
+
+                // 更新趋势图表
+                updateTrendChart(data.daily_stats);
+
+            } catch (error) {
+                console.error('加载统计数据失败:', error);
+                showError('加载统计数据失败');
+            }
+        }
+
+        // 加载反馈列表
+        async function loadFeedback() {
+            const status = document.getElementById('statusFilter').value;
+            const category = document.getElementById('categoryFilter').value;
+            const severity = document.getElementById('severityFilter').value;
+
+            const params = new URLSearchParams();
+            if (status) params.append('status', status);
+            if (category) params.append('category', category);
+            if (severity) params.append('severity', severity);
+
+            try {
+                const response = await axios.get(`/api/feedback?${params.toString()}`);
+                const data = response.data.data;
+                updateRecentFeedback(data.slice(0, 10)); // 只显示前10条
+
+            } catch (error) {
+                console.error('加载反馈列表失败:', error);
+                showError('加载反馈列表失败');
+            }
+        }
+
+        // 更新最近反馈列表
+        function updateRecentFeedback(feedbackList) {
+            const container = document.getElementById('recentFeedback');
+            
+            if (!feedbackList || feedbackList.length === 0) {
+                container.innerHTML = '<div class="loading">暂无数据</div>';
+                return;
+            }
+
+            const html = feedbackList.map(item => `
+                <div class="feedback-item">
+                    <div class="feedback-title">${item.title || '无标题'}</div>
+                    <div class="feedback-meta">
+                        <span class="badge ${getSeverityClass(item.severity)}">${item.severity || '未知'}</span>
+                        <span>${item.category || '未分类'}</span>
+                        <span>${formatDate(item.created_at)}</span>
+                    </div>
+                </div>
+            `).join('');
+
+            container.innerHTML = html;
+        }
+
+        // 更新分类图表
+        function updateCategoryChart(categoryStats) {
+            const ctx = document.getElementById('categoryChart').getContext('2d');
+            
+            if (categoryChart) {
+                categoryChart.destroy();
+            }
+
+            const labels = categoryStats.map(item => item[0]);
+            const data = categoryStats.map(item => item[1]);
+
+            categoryChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: data,
+                        backgroundColor: [
+                            '#FF6384',
+                            '#36A2EB',
+                            '#FFCE56',
+                            '#4BC0C0',
+                            '#9966FF',
+                            '#FF9F40',
+                            '#FF6384',
+                            '#C9CBCF'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        }
+                    }
+                }
+            });
+        }
+
+        // 更新趋势图表
+        function updateTrendChart(dailyStats) {
+            const ctx = document.getElementById('trendChart').getContext('2d');
+            
+            if (trendChart) {
+                trendChart.destroy();
+            }
+
+            const labels = dailyStats.map(item => item[0]);
+            const data = dailyStats.map(item => item[1]);
+
+            trendChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '反馈数量',
+                        data: data,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        tension: 0.4,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: {
+                            beginAtZero: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: false
+                        }
+                    }
+                }
+            });
+        }
+
+        // 工具函数
+        function getSeverityClass(severity) {
+            const classMap = {
+                '紧急': 'urgent',
+                '高': 'high',
+                '中': 'medium',
+                '低': 'low'
+            };
+            return classMap[severity] || 'low';
+        }
+
+        function formatDate(dateString) {
+            if (!dateString) return '未知时间';
+            const date = new Date(dateString);
+            return date.toLocaleDateString('zh-CN') + ' ' + date.toLocaleTimeString('zh-CN', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        function showError(message) {
+            const errorDiv = document.createElement('div');
+            errorDiv.className = 'error';
+            errorDiv.textContent = message;
+            document.querySelector('.container').insertBefore(errorDiv, document.querySelector('.dashboard-grid'));
+            
+            setTimeout(() => {
+                errorDiv.remove();
+            }, 5000);
+        }
+
+        // 定时刷新数据
+        setInterval(() => {
+            loadDashboardData();
+        }, 30000); // 每30秒刷新一次
+    </script>
+</body>
+</html>
